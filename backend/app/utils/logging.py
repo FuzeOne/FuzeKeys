@@ -48,7 +48,7 @@ def setup_logging():
         format=console_format,
         level=log_level,
         colorize=True,
-        diagnose=True,
+        diagnose=False,  # never render local variable values (secrets) in tracebacks
     )
 
     # Add file handler for general logs
@@ -59,7 +59,7 @@ def setup_logging():
         rotation="10 MB",
         retention="30 days",
         compression="zip",
-        diagnose=True,
+        diagnose=False,  # never render local variable values (secrets) in tracebacks
     )
 
     # Add separate file handler for errors
@@ -70,7 +70,7 @@ def setup_logging():
         rotation="10 MB",
         retention="90 days",
         compression="zip",
-        diagnose=True,
+        diagnose=False,  # never render local variable values (secrets) in tracebacks
         backtrace=True,
     )
 

@@ -197,3 +197,12 @@ def test_trace_ids_in_logs(caplog):
     finally:
         loguru_logger.remove(sink_id)
         provider.shutdown()
+
+
+def test_log_sinks_never_render_local_variables():
+    """loguru diagnose=True prints frame locals (e.g. a decrypted secret) in tracebacks."""
+    import inspect
+
+    from app.utils import logging as app_logging
+
+    assert "diagnose=True" not in inspect.getsource(app_logging)
