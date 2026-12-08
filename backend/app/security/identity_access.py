@@ -52,6 +52,6 @@ async def resolve_identity_access(
     ).scalar_one_or_none()
     if share is None or share.permission not in (USE, VIEW):
         return None
-    if not await is_active_org_member(db, identity.org_id, user.id):
+    if not await is_active_org_member(db, int(identity.org_id), int(user.id)):
         return None
-    return share.permission
+    return str(share.permission)
