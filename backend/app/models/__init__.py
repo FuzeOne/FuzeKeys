@@ -9,6 +9,7 @@ from .approval import ApprovalRequest, AuditLog
 from .connector import ConnectorCredential
 from .grant import Grant
 from .identity import Identity
+from .identity_share import IdentityShare, SharePermission
 from .organization import Organization, OrganizationMember
 from .platform_identity import PlatformIdentity
 from .signup_script import SignupScript
@@ -20,6 +21,8 @@ from .vault_assets import ApiCredential, IdentityCard
 __all__ = [
     "User",
     "Identity",
+    "IdentityShare",
+    "SharePermission",
     "Account",
     "AccountStage",
     "StageType",

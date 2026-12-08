@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,9 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.database import get_db
+from app.models.approval import AuditLog
 from app.models.identity import Identity
+from app.models.identity_share import IdentityShare, SharePermission
 from app.models.user import User
 from app.routers.auth import get_current_user
+from app.security.identity_access import (
+    OWNER,
+    is_active_org_member,
+    resolve_identity_access,
+)
 from app.security.owner_authz import require_owner_permission
 from app.utils.encryption import decrypt_field, decrypt_json_field, encrypt_field
 from app.utils.logging import get_logger
@@ -92,6 +99,39 @@ class IdentityListResponse(BaseModel):
     name: str
     description: Optional[str]
     created_at: datetime
+
+
+async def _load_identity_with_access(db: AsyncSession, user: User, identity_id: int):
+    """Return (identity, access); (None, None) when absent or not visible."""
+    identity = (
+        await db.execute(select(Identity).where(Identity.id == identity_id))
+    ).scalar_one_or_none()
+    if identity is None:
+        return None, None
+    access = await resolve_identity_access(db, user, identity)
+    if access is None:
+        return None, None
+    return identity, access
+
+
+async def _load_owned_identity(db: AsyncSession, user: User, identity_id: int):
+    """Owner-only load, keeping the SQL ownership predicate.
+
+    Anything the user does not own (including identities merely shared with
+    them) is a non-disclosing 404: grantees never act on, or learn the
+    owner-only surface of, someone else's persona.
+    """
+    result = await db.execute(
+        select(Identity).where(
+            (Identity.id == identity_id) & (Identity.user_id == user.id)
+        )
+    )
+    identity = result.scalar_one_or_none()
+    if identity is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Identity not found"
+        )
+    return identity
 
 
 def decrypt_identity_data(identity: Identity) -> IdentityResponse:
@@ -258,6 +298,269 @@ async def list_identities(
         )
 
 
+# --- Sharing (owner-controlled, same-organization only) -------------------
+# Decision: only the identity OWNER manages shares. Org admins/owners do not
+# inherit control over a member's private persona (spec 7: personas are private
+# to owner_user_id). Grants carry no secret material. Declared before the
+# "/{identity_id}" routes so "/shared" is not captured by the int path param.
+
+
+class ShareCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    grantee_user_id: int
+    permission: SharePermission = SharePermission.VIEW
+
+
+class ShareResponse(BaseModel):
+    id: int
+    identity_id: int
+    grantee_user_id: int
+    permission: str
+    granted_by: int
+    created_at: Optional[datetime]
+    revoked_at: Optional[datetime]
+
+
+class SharedIdentityResponse(BaseModel):
+    """Non-secret metadata only: no encrypted_* fields, ever."""
+
+    id: int
+    name: str
+    description: Optional[str]
+    org_id: Optional[int]
+    owner_user_id: int
+    access: str
+    created_at: datetime
+
+
+def _share_out(share: IdentityShare) -> ShareResponse:
+    return ShareResponse(
+        id=share.id,
+        identity_id=share.identity_id,
+        grantee_user_id=share.grantee_user_id,
+        permission=share.permission,
+        granted_by=share.granted_by,
+        created_at=share.created_at,
+        revoked_at=share.revoked_at,
+    )
+
+
+def _shared_out(identity: Identity, access: str) -> SharedIdentityResponse:
+    return SharedIdentityResponse(
+        id=identity.id,
+        name=identity.name,
+        description=identity.description,
+        org_id=identity.org_id,
+        owner_user_id=identity.user_id,
+        access=access,
+        created_at=identity.created_at,
+    )
+
+
+def _audit_share(
+    db: AsyncSession, owner: User, identity_id: int, share_id: int, decision: str
+) -> None:
+    db.add(
+        AuditLog(
+            on_behalf_user_id=owner.id,
+            identity_id=identity_id,
+            resource_ref=f"identity:{identity_id}:share:{share_id}",
+            decision=decision,
+        )
+    )
+
+
+@router.get("/shared", response_model=Page[SharedIdentityResponse])
+async def list_shared_identities(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Identities shared with the current user (non-secret metadata only)."""
+    rows = (
+        (
+            await db.execute(
+                select(Identity)
+                .join(IdentityShare, IdentityShare.identity_id == Identity.id)
+                .where(
+                    IdentityShare.grantee_user_id == current_user.id,
+                    IdentityShare.revoked_at.is_(None),
+                )
+                .order_by(Identity.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    visible = []
+    for identity in rows:
+        access = await resolve_identity_access(db, current_user, identity)
+        if access is not None and access != OWNER:
+            visible.append((identity, access))
+    total = len(visible)
+    return Page(
+        items=[_shared_out(i, a) for i, a in visible[offset : offset + limit]],
+        page=PageInfo(
+            offset=offset,
+            limit=limit,
+            total=total,
+            next_offset=offset + limit if offset + limit < total else None,
+        ),
+    )
+
+
+@router.get("/shared/{identity_id}", response_model=SharedIdentityResponse)
+async def get_shared_identity(
+    identity_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Non-secret metadata of an identity shared with the current user."""
+    identity, access = await _load_identity_with_access(db, current_user, identity_id)
+    if identity is None or access == OWNER:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Identity not found"
+        )
+    return _shared_out(identity, access)
+
+
+@router.post(
+    "/{identity_id}/shares",
+    response_model=ShareResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_share(
+    identity_id: int,
+    body: ShareCreate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Share an identity with another active member of its organization."""
+    identity = await _load_owned_identity(db, current_user, identity_id)
+    await require_owner_permission(
+        db, current_user.id, "Identity", identity.id, "update"
+    )
+    if identity.org_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Identity is not in an organization and cannot be shared",
+        )
+    if body.grantee_user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Cannot share an identity with yourself",
+        )
+    # Same message for unknown user and non-member: no user enumeration.
+    if not await is_active_org_member(db, identity.org_id, body.grantee_user_id):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Grantee must be an active member of the identity's organization",
+        )
+    existing = (
+        await db.execute(
+            select(IdentityShare.id).where(
+                IdentityShare.identity_id == identity.id,
+                IdentityShare.grantee_user_id == body.grantee_user_id,
+                IdentityShare.revoked_at.is_(None),
+            )
+        )
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An active share already exists for this grantee",
+        )
+    share = IdentityShare(
+        identity_id=identity.id,
+        grantee_user_id=body.grantee_user_id,
+        permission=body.permission.value,
+        granted_by=current_user.id,
+    )
+    db.add(share)
+    await db.flush()
+    _audit_share(db, current_user, identity.id, share.id, "share_granted")
+    await db.commit()
+    await db.refresh(share)
+    logger.info(f"Identity {identity.id} shared by user {current_user.id}")
+    return _share_out(share)
+
+
+@router.get("/{identity_id}/shares", response_model=Page[ShareResponse])
+async def list_shares(
+    identity_id: int,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """List active shares of an identity (owner only)."""
+    identity = await _load_owned_identity(db, current_user, identity_id)
+    await require_owner_permission(db, current_user.id, "Identity", identity.id, "read")
+    where = (
+        IdentityShare.identity_id == identity.id,
+        IdentityShare.revoked_at.is_(None),
+    )
+    total = (
+        await db.execute(select(func.count(IdentityShare.id)).where(*where))
+    ).scalar_one()
+    shares = (
+        (
+            await db.execute(
+                select(IdentityShare)
+                .where(*where)
+                .order_by(IdentityShare.id)
+                .offset(offset)
+                .limit(limit)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return Page(
+        items=[_share_out(s) for s in shares],
+        page=PageInfo(
+            offset=offset,
+            limit=limit,
+            total=total,
+            next_offset=offset + limit if offset + limit < total else None,
+        ),
+    )
+
+
+@router.delete("/{identity_id}/shares/{share_id}", response_model=ShareResponse)
+async def revoke_share(
+    identity_id: int,
+    share_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Revoke a share (owner only). Takes effect on the grantee's next request."""
+    identity = await _load_owned_identity(db, current_user, identity_id)
+    await require_owner_permission(
+        db, current_user.id, "Identity", identity.id, "update"
+    )
+    share = (
+        await db.execute(
+            select(IdentityShare).where(
+                IdentityShare.id == share_id,
+                IdentityShare.identity_id == identity.id,
+                IdentityShare.revoked_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if share is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Share not found"
+        )
+    share.revoked_at = datetime.now(timezone.utc)
+    _audit_share(db, current_user, identity.id, share.id, "share_revoked")
+    await db.commit()
+    await db.refresh(share)
+    logger.info(f"Identity {identity.id} share revoked by user {current_user.id}")
+    return _share_out(share)
+
+
 @router.get("/{identity_id}", response_model=IdentityResponse)
 async def get_identity(
     identity_id: int,
@@ -266,17 +569,7 @@ async def get_identity(
 ):
     """Get a specific identity."""
     try:
-        result = await db.execute(
-            select(Identity).where(
-                (Identity.id == identity_id) & (Identity.user_id == current_user.id)
-            )
-        )
-        identity = result.scalar_one_or_none()
-
-        if not identity:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Identity not found"
-            )
+        identity = await _load_owned_identity(db, current_user, identity_id)
 
         await require_owner_permission(
             db, current_user.id, "Identity", identity.id, "read"
@@ -302,17 +595,7 @@ async def update_identity(
 ):
     """Update an identity."""
     try:
-        result = await db.execute(
-            select(Identity).where(
-                (Identity.id == identity_id) & (Identity.user_id == current_user.id)
-            )
-        )
-        identity = result.scalar_one_or_none()
-
-        if not identity:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Identity not found"
-            )
+        identity = await _load_owned_identity(db, current_user, identity_id)
 
         await require_owner_permission(
             db, current_user.id, "Identity", identity.id, "update"
@@ -391,17 +674,7 @@ async def delete_identity(
 ):
     """Delete an identity."""
     try:
-        result = await db.execute(
-            select(Identity).where(
-                (Identity.id == identity_id) & (Identity.user_id == current_user.id)
-            )
-        )
-        identity = result.scalar_one_or_none()
-
-        if not identity:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Identity not found"
-            )
+        identity = await _load_owned_identity(db, current_user, identity_id)
 
         await require_owner_permission(
             db, current_user.id, "Identity", identity.id, "delete"
