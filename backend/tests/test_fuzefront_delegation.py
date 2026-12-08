@@ -62,9 +62,12 @@ async def test_personal_delegation_uses_only_the_verified_subject(monkeypatch):
 
 def test_personal_delegation_rejects_an_invalid_subject():
     identity = fuzefront_auth.Identity(
-        subject=" ", scopes=frozenset({"connectors:metadata"}),
-        audience="service:fuzekeys", actor={"sub": "svc:caller"},
-        token_kind="fuze-delegation", tenant_id=None,
+        subject=" ",
+        scopes=frozenset({"connectors:metadata"}),
+        audience="service:fuzekeys",
+        actor={"sub": "svc:caller"},
+        token_kind="fuze-delegation",
+        tenant_id=None,
     )
     with pytest.raises(HTTPException, match="Verified connector subject required"):
         connector_tenant(identity)
@@ -120,3 +123,17 @@ class DelegationVerifierTests(TestCase):
             fuzefront_auth._introspect("inactive-token")
 
         self.assertEqual(error.exception.status_code, 401)
+
+
+@pytest.mark.parametrize("token_kind", [None, "fuze-workload", "fuze-user"])
+def test_only_a_user_delegation_may_omit_the_tenant(token_kind):
+    identity = SimpleNamespace(subject="owner", tenant_id=None, token_kind=token_kind)
+    with pytest.raises(HTTPException, match="Verified connector tenant required"):
+        connector_tenant(identity)
+
+
+def test_user_delegation_without_tenant_is_personal_scope():
+    identity = SimpleNamespace(
+        subject="owner", tenant_id=None, token_kind="fuze-delegation"
+    )
+    assert connector_tenant(identity) is None

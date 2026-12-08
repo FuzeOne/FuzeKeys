@@ -32,6 +32,11 @@ def connector_tenant(identity):
 
     tenant = identity.tenant_id
     if tenant is None:
+        # Only a verified user delegation may act without an organization.
+        # Any other tenant-less caller is denied, so a missing tenant claim can
+        # never silently downgrade an organization request to personal scope.
+        if getattr(identity, "token_kind", None) != "fuze-delegation":
+            raise HTTPException(403, "Verified connector tenant required")
         return None
     if (
         not isinstance(tenant, str)
