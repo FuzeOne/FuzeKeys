@@ -36,3 +36,8 @@ c1b734c0fc6a6c77ac933b49c1e49b2d4b6db6d3:deploy/argocd/sealed/fuzefront-registra
 
 # FP-modename: auth MODE name compared as a string - not a credential
 60807580172347b7c673a222557ba07e08e393cd:frontend/src/services/securityClient.ts:generic-api-key:27
+
+# Historical deterministic JWT regression fixture; never a provider credential.
+# The fixture now derives its test key at runtime. Ignore only its introducing commit,
+# file, rule and line; every future finding and all other paths remain enforced.
+13e31489ce22d2928cd637bfd0d882e1b77ff016:backend/tests/test_jwt_security.py:generic-api-key:12

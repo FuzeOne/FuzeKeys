@@ -45,6 +45,24 @@ spec:
                 name: {{ include "fuzekeys.fullname" . }}-config
             - secretRef:
                 name: {{ include "fuzekeys.secretName" . }}
+          env:
+            {{- if or .Values.config.vaultAddress .Values.vault.enabled }}
+            - name: VAULT_ADDR
+              value: {{ (.Values.config.vaultAddress | default (printf "http://%s-vault:%v" (include "fuzekeys.fullname" .) .Values.vault.port)) | quote }}
+            {{- end }}
+            - name: VAULT_KV_MOUNT
+              value: {{ .Values.config.vaultKvMount | quote }}
+            {{- if .Values.vault.enabled }}
+            - name: VAULT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "fuzekeys.fullname" . }}-vault-runtime
+                  key: token
+            {{- end }}
+            - name: FUZEFRONT_SECURITY_URL
+              value: {{ .Values.config.fuzefrontSecurityUrl | quote }}
+            - name: FUZEKEYS_AUTHZ_TENANT
+              value: {{ .Values.config.authzTenant | default "" | quote }}
           livenessProbe:
             httpGet:
               path: {{ $comp.probes.path }}
@@ -68,20 +86,30 @@ spec:
           resources:
             {{- toYaml $comp.resources | nindent 12 }}
           volumeMounts:
+            - name: fuzefront-workload-token
+              mountPath: /var/run/secrets/tokens
+              readOnly: true
             - name: logs
               mountPath: /app/logs
             - name: data
               mountPath: /app/data
       volumes:
+        - name: fuzefront-workload-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  audience: fuzefront-security
+                  expirationSeconds: 600
         - name: logs
-          {{- if .Values.persistence.logs.enabled }}
+          {{- if and .Values.persistence.logs.enabled $comp.mountPersistence }}
           persistentVolumeClaim:
             claimName: {{ include "fuzekeys.fullname" . }}-logs
           {{- else }}
           emptyDir: {}
           {{- end }}
         - name: data
-          {{- if .Values.persistence.data.enabled }}
+          {{- if and .Values.persistence.data.enabled $comp.mountPersistence }}
           persistentVolumeClaim:
             claimName: {{ include "fuzekeys.fullname" . }}-data
           {{- else }}

@@ -81,7 +81,7 @@ def test_revoke_tool(service):
         scope={},
         secret_ref=REF,
     )
-    out = mcp_tools.keys_revoke(service, grant_id=g["grant_id"])
+    out = mcp_tools.keys_revoke(service, caller=B, grant_id=g["grant_id"])
     assert out["status"] == "revoked"
     r = mcp_tools.keys_redeem(service, ctx=_ctx(A), grant_handle=g["grant_handle"])
     assert r["status"] == "denied"
@@ -103,4 +103,7 @@ def test_high_sensitivity_returns_approval_required(service):
 
 def test_tool_specs_declared():
     names = {t["name"] for t in mcp_tools.MCP_TOOL_SPECS}
-    assert names == {"keys.grant", "keys.redeem", "keys.mint_token", "keys.revoke"}
+    assert {"keys.grant", "keys.redeem", "keys.mint_token", "keys.revoke"}.issubset(
+        names
+    )
+    assert not any(name.startswith("connectors.google_gmail") for name in names)
