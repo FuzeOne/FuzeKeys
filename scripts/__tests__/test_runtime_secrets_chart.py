@@ -1,7 +1,6 @@
 """Render the real chart: runtime secret fetch is default-off and, when on, the
 backend gets a dedicated SA + projected token and NO CREDENTIAL_ENCRYPTION_KEY."""
 
-import os
 import shutil
 import subprocess
 import unittest
@@ -10,7 +9,8 @@ from pathlib import Path
 import yaml
 
 CHART = Path(__file__).resolve().parents[2] / "deploy/helm/fuzekeys"
-HELM = os.environ.get("HELM_BIN") or shutil.which("helm")
+# Resolved from PATH only: a test must not execute a binary named by the environment.
+HELM = shutil.which("helm")
 
 
 def render(*extra):
