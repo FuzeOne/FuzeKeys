@@ -1,0 +1,6 @@
+{
+  "$comment": "gate-outbox policy (governance/data-consistency-standard.md §3). FuzeKeys emits no events (data-contract.json emits: []); no approved relay paths. Any Kafka producer instantiation is a violation.",
+  "mode": "ratchet",
+  "approvedRelayPaths": [],
+  "knownUnhandled": []
+}

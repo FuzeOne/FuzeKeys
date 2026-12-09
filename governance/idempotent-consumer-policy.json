@@ -1,0 +1,6 @@
+{
+  "$comment": "gate-idempotent-consumer policy (governance/data-consistency-standard.md §4). FuzeKeys uses webhook ingestion (not Kafka); no approved runtime paths. Any raw Kafka consumer instantiation is a violation.",
+  "mode": "ratchet",
+  "approvedRuntimePaths": [],
+  "knownUnhandled": []
+}

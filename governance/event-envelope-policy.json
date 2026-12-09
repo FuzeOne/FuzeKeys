@@ -1,0 +1,5 @@
+{
+  "$comment": "gate-event-envelope policy (governance/data-consistency-standard.md §4). mode=ratchet: repo is clean, no known violations. Flip to baseline-pending if new events are added before they can be fully validated.",
+  "mode": "ratchet",
+  "knownUnhandled": []
+}
