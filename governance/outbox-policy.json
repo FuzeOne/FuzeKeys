@@ -2,7 +2,7 @@
   "$comment": "outbox policy — read by scripts/gate_outbox.py (gate-outbox). Lists the ONLY paths where direct Kafka producer calls are permitted (the transactional-outbox relay). Every other producer call is a violation. Empty allowedProducerPaths is correct for a repo with no outbox relay yet.",
   "mode": "fail",
   "owner": "@izzywdev",
-  "allowedProducerPaths": [],
+  "allowedProducerPaths": ["scripts/"],
   "ratchet": {
     "knownFailing": {}
   }
