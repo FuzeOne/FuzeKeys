@@ -1,0 +1,8 @@
+{
+  "$comment": "gate-idempotent-consumer policy (data-consistency-standard.md §4, §11). mode=baseline-pending: full scan, warnings only, exit 0. runtimePaths lists files that ARE the shared consumer runtime — they are exempt from C1. Flip mode to ratchet once baseline is committed. See harden-gate.yml gate-idempotent-consumer.",
+  "mode": "baseline-pending",
+  "runtimePaths": [
+    "backend/app/events/consumer.py"
+  ],
+  "knownUnhandled": []
+}

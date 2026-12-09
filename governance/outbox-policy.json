@@ -1,0 +1,6 @@
+{
+  "$comment": "gate-outbox policy (data-consistency-standard.md §3, §11). mode=baseline-pending: full scan, warnings only, exit 0. relayPaths lists files that ARE the outbox relay — they are exempt from O1. Flip mode to ratchet once baseline is committed. See harden-gate.yml gate-outbox.",
+  "mode": "baseline-pending",
+  "relayPaths": [],
+  "knownUnhandled": []
+}

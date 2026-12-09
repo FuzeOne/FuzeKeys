@@ -1,0 +1,5 @@
+{
+  "$comment": "gate-event-envelope policy (data-consistency-standard.md §11). mode=baseline-pending: full scan, warnings only, exit 0. Flip to ratchet once a baseline knownUnhandled list is established. See harden-gate.yml gate-event-envelope.",
+  "mode": "baseline-pending",
+  "knownUnhandled": []
+}
