@@ -1,0 +1,7 @@
+{
+  "$comment": "Idempotent-consumer gate policy (gate-idempotent-consumer). mode=baseline-pending emits warnings and exits 0; flip to ratchet once all raw-consumer calls are either fixed or listed in knownUnhandled.",
+  "mode": "baseline-pending",
+  "floor": 0,
+  "runtimePaths": [],
+  "knownUnhandled": []
+}

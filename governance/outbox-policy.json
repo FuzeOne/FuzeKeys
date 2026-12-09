@@ -1,0 +1,7 @@
+{
+  "$comment": "Outbox gate policy (gate-outbox). mode=baseline-pending emits warnings and exits 0; flip to ratchet once all direct-producer calls are either fixed or listed in knownUnhandled.",
+  "mode": "baseline-pending",
+  "floor": 0,
+  "runtimePaths": [],
+  "knownUnhandled": []
+}

@@ -1,0 +1,6 @@
+{
+  "$comment": "Event-envelope gate policy (gate-event-envelope). mode=baseline-pending emits warnings and exits 0; flip to ratchet once findings are baselined in knownUnhandled.",
+  "mode": "baseline-pending",
+  "floor": 0,
+  "knownUnhandled": []
+}
