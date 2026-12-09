@@ -1,4 +1,4 @@
-# fuze:managed template=helm-validate.yml baseline=v1 digest=sha256:05153514c3fcd9bcd633731888dbac7e3c3aa32d66999f9a408bf6b66df2b6e5
+# fuze:managed template=helm-validate.yml baseline=v1 digest=sha256:0ec2262c603026ddc728fa6e1c8ee5635da19008decb976e840815f45f0abf0c
 name: Helm Chart Validation
 
 on:
@@ -96,7 +96,7 @@ jobs:
           render_and_validate() {
             local name="$1" chart="$2"; shift 2
             local out; out="$(mktemp)"
-            helm template "$name" "$chart" "$@" > "$out"
+            helm template "$name" "$chart" --namespace "$name" "$@" > "$out"
             # A chart may legitimately render zero resources: the canonical starter chart
             # (community-templates/chart) is `enabled: false`-gated and renders NOTHING
             # until the real service ships. That is not a failure — a render FAILURE was
@@ -114,6 +114,11 @@ jobs:
           for chartyaml in "${charts[@]}"; do
             chart="$(dirname "$chartyaml")"
             name="$(basename "$chart")"
+            # Render into the chart's own namespace. Every Fuze chart is deployed by Argo
+            # into a namespace named after the chart (deploy/argocd destination.namespace).
+            # Without --namespace, helm uses the current kube context's namespace; on the
+            # in-cluster ARC runners that is the runner pod's own (`arc-runners`), so a
+            # chart that derives URLs or guards from .Release.Namespace fails to render.
             # helm lint severity contract (issue #385 pt.3): `helm lint` exits non-zero
             # only on [ERROR] severity — [INFO]/[WARNING] (incl. an `[INFO] Fail` from a
             # chart's own fail-closed guard) exit 0 and do NOT fail this step by design.
@@ -121,7 +126,7 @@ jobs:
             # would red charts fleet-wide on pre-existing warnings. The render+pipefail
             # change below — not lint — is what closes the vacuous-pass hole.
             echo "::group::helm lint $chart"
-            helm lint "$chart"
+            helm lint "$chart" --namespace "$name"
             echo "::endgroup::"
             echo "::group::template + kubeconform $chart (base values)"
             render_and_validate "$name" "$chart"
@@ -129,7 +134,7 @@ jobs:
             for overlay in "$chart"/values-*.yaml; do
               [ -e "$overlay" ] || continue
               echo "::group::overlay $(basename "$overlay")"
-              helm lint "$chart" -f "$overlay"
+              helm lint "$chart" --namespace "$name" -f "$overlay"
               render_and_validate "$name" "$chart" -f "$overlay"
               echo "::endgroup::"
             done
