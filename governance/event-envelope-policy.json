@@ -1,0 +1,12 @@
+{
+  "$comment": "event-envelope policy — read by scripts/gate_event_envelope.py (gate-event-envelope). Governs envelope-v2 compliance for every declared event-topic registry. If registry.ts and registry.python are both null, this repo has no event registry and the gate passes. Set them to the actual registry file paths once events are introduced.",
+  "mode": "fail",
+  "owner": "@izzywdev",
+  "registry": {
+    "ts": null,
+    "python": null
+  },
+  "ratchet": {
+    "knownFailing": {}
+  }
+}
