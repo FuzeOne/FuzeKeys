@@ -1,0 +1,7 @@
+{
+  "mode": "baseline-pending",
+  "runtimePaths": [
+    "backend/app/events/"
+  ],
+  "knownUnhandled": []
+}
