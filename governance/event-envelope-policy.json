@@ -1,0 +1,6 @@
+{
+  "$schema": "../governance/event-envelope-policy.schema.json",
+  "mode": "baseline-pending",
+  "knownUnhandled": [],
+  "_note": "FuzeKeys does not publish Kafka domain events. Gate passes vacuously. Flip mode to 'ratchet' once event schemas exist and are on envelope v2."
+}

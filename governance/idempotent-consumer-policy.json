@@ -1,0 +1,7 @@
+{
+  "$schema": "../governance/idempotent-consumer-policy.schema.json",
+  "mode": "baseline-pending",
+  "knownUnhandled": [],
+  "runtimePaths": [],
+  "_note": "FuzeKeys does not use Kafka consumers. Gate passes vacuously. Flip mode to 'ratchet' once event consumption is introduced."
+}
