@@ -86,6 +86,17 @@ config:
   vaultAddress: ""
 
 # -----------------------------------------------------------------------------
+# Telemetry (OpenTelemetry traces) - OFF by default; merging is a no-op.
+# Spans are scrubbed in-process (backend/app/telemetry.py) before export.
+# otlpEndpoint is the FuzeInfra OTel collector OTLP/HTTP base URL (the app
+# appends /v1/traces). Convention not yet confirmed from this repo, e.g.
+# http://<otel-collector-svc>.fuzeinfra.svc.cluster.local:4318 - set it per env.
+# -----------------------------------------------------------------------------
+telemetry:
+  enabled: false
+  otlpEndpoint: ""
+
+# -----------------------------------------------------------------------------
 # Secrets — FUZEKEYS-OWNED credentials (NOT FuzeInfra's).
 #
 # In real clusters these come from a SealedSecret (secrets.existingSecret =

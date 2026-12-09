@@ -29,6 +29,7 @@ from app.routers import (
 
 # Temporarily use mock sites router
 # from app.routers import sites
+from app.telemetry import init_tracing
 from app.utils.logging import setup_logging
 from app.utils.pagination import Page, paginate
 
@@ -507,6 +508,10 @@ app.include_router(site_integrations.router, tags=["Site Integrations"])
 app.include_router(broker_router.router, tags=["Secret Broker"])
 app.include_router(connectors.router, tags=["Connectors"])
 app.include_router(sites_router, tags=["Sites Management"])
+
+# Tracing is OFF unless OTEL_ENABLED + OTEL_EXPORTER_OTLP_ENDPOINT are set.
+# Every span is scrubbed (see app/telemetry.py) before export.
+init_tracing(app)
 
 
 @app.get(

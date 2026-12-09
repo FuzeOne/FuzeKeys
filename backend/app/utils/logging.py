@@ -5,12 +5,17 @@ from typing import Any, Dict
 
 from loguru import logger
 
+from app.telemetry import install_log_correlation
+
 
 def setup_logging():
     """Setup application logging configuration."""
 
     # Remove default logger
     logger.remove()
+
+    # trace_id/span_id on every record (ids only, never values)
+    install_log_correlation()
 
     # Get log level from environment
     log_level = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -24,6 +29,7 @@ def setup_logging():
         "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | "
         "<level>{level: <8}</level> | "
         "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> | "
+        "trace_id={extra[trace_id]} span_id={extra[span_id]} | "
         "<level>{message}</level>"
     )
 
@@ -32,6 +38,7 @@ def setup_logging():
         "{time:YYYY-MM-DD HH:mm:ss} | "
         "{level: <8} | "
         "{name}:{function}:{line} | "
+        "trace_id={extra[trace_id]} span_id={extra[span_id]} | "
         "{message}"
     )
 
@@ -41,7 +48,7 @@ def setup_logging():
         format=console_format,
         level=log_level,
         colorize=True,
-        diagnose=True,
+        diagnose=False,  # never render local variable values (secrets) in tracebacks
     )
 
     # Add file handler for general logs
@@ -52,7 +59,7 @@ def setup_logging():
         rotation="10 MB",
         retention="30 days",
         compression="zip",
-        diagnose=True,
+        diagnose=False,  # never render local variable values (secrets) in tracebacks
     )
 
     # Add separate file handler for errors
@@ -63,7 +70,7 @@ def setup_logging():
         rotation="10 MB",
         retention="90 days",
         compression="zip",
-        diagnose=True,
+        diagnose=False,  # never render local variable values (secrets) in tracebacks
         backtrace=True,
     )
 
