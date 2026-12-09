@@ -199,6 +199,28 @@ serviceAccount:
   annotations: {}
 
 # -----------------------------------------------------------------------------
+# Runtime secret fetch via workload identity (proof on the backend service).
+# OFF by default: merging is a no-op. When ON the backend runs as a dedicated
+# ServiceAccount, gets a projected audience-bound token, logs in to Vault's
+# Kubernetes auth (role below) and reads CREDENTIAL_ENCRYPTION_KEY from KV at
+# runtime; that key is then NOT in the backend's env/envFrom. Requires
+# vault.enabled (or config.vaultAddress) + vaultBootstrap.enabled and the value
+# seeded in Vault first. See docs/security/runtime-secret-fetch.md.
+# -----------------------------------------------------------------------------
+runtimeSecrets:
+  enabled: false
+  role: fuzekeys-backend # Vault auth/kubernetes role (created by vault-bootstrap)
+  audience: vault # projected token audience; must match the Vault role
+  cacheTtlSeconds: 300
+  encryptionKey:
+    path: runtime/backend # KV v2 path under config.vaultKvMount
+    field: credential_encryption_key
+  # system:auth-delegator for the dedicated SA (cluster-scoped; Argo project must
+  # allow ClusterRoleBinding). Set false if Vault is configured with a reviewer
+  # JWT by other means.
+  createAuthDelegatorBinding: true
+
+# -----------------------------------------------------------------------------
 # Per-component settings
 # -----------------------------------------------------------------------------
 

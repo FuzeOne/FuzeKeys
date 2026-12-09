@@ -24,7 +24,7 @@ spec:
         prometheus.io/path: {{ $comp.metrics.path | quote }}
         {{- end }}
     spec:
-      serviceAccountName: {{ include "fuzekeys.serviceAccountName" . }}
+      serviceAccountName: {{ include "fuzekeys.backendServiceAccountName" . }}
       {{- include "fuzekeys.nodeSelector" . | nindent 6 }}
       {{- with .Values.global.imagePullSecrets }}
       imagePullSecrets:
@@ -43,9 +43,48 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "fuzekeys.fullname" . }}-config
+            {{- if not .Values.runtimeSecrets.enabled }}
             - secretRef:
                 name: {{ include "fuzekeys.secretName" . }}
+            {{- end }}
           env:
+            {{- if .Values.runtimeSecrets.enabled }}
+            {{- /*
+              Runtime secret fetch ON: do NOT use envFrom for the shared Secret
+              (it would inject CREDENTIAL_ENCRYPTION_KEY). Enumerate the other
+              keys explicitly; the encryption key is fetched from Vault at runtime.
+            */}}
+            {{- $secretName := include "fuzekeys.secretName" . }}
+            {{- range $k := list "DATABASE_URL" "DATABASE_URL_ASYNC" "REDIS_URL" "SECRET_KEY" "MASTER_KEY_SALT" }}
+            - name: {{ $k }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ $k }}
+            {{- end }}
+            {{- $optional := list "SMS_DEVICE_ENROLLMENT_TOKEN" "OPENAI_API_KEY" }}
+            {{- if not .Values.vault.enabled }}{{- $optional = append $optional "VAULT_TOKEN" }}{{- end }}
+            {{- range $k := $optional }}
+            - name: {{ $k }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $secretName }}
+                  key: {{ $k }}
+                  optional: true
+            {{- end }}
+            - name: RUNTIME_SECRETS_ENABLED
+              value: "true"
+            - name: RUNTIME_SECRETS_ROLE
+              value: {{ .Values.runtimeSecrets.role | quote }}
+            - name: RUNTIME_SECRETS_TOKEN_PATH
+              value: "/var/run/secrets/vault/token"
+            - name: RUNTIME_SECRETS_ENCRYPTION_KEY_PATH
+              value: {{ .Values.runtimeSecrets.encryptionKey.path | quote }}
+            - name: RUNTIME_SECRETS_ENCRYPTION_KEY_FIELD
+              value: {{ .Values.runtimeSecrets.encryptionKey.field | quote }}
+            - name: RUNTIME_SECRETS_CACHE_TTL
+              value: {{ .Values.runtimeSecrets.cacheTtlSeconds | quote }}
+            {{- end }}
             {{- if or .Values.config.vaultAddress .Values.vault.enabled }}
             - name: VAULT_ADDR
               value: {{ (.Values.config.vaultAddress | default (printf "http://%s-vault:%v" (include "fuzekeys.fullname" .) .Values.vault.port)) | quote }}
@@ -89,6 +128,11 @@ spec:
             - name: fuzefront-workload-token
               mountPath: /var/run/secrets/tokens
               readOnly: true
+            {{- if .Values.runtimeSecrets.enabled }}
+            - name: vault-workload-token
+              mountPath: /var/run/secrets/vault
+              readOnly: true
+            {{- end }}
             - name: logs
               mountPath: /app/logs
             - name: data
@@ -101,6 +145,15 @@ spec:
                   path: token
                   audience: fuzefront-security
                   expirationSeconds: 600
+        {{- if .Values.runtimeSecrets.enabled }}
+        - name: vault-workload-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  audience: {{ .Values.runtimeSecrets.audience | quote }}
+                  expirationSeconds: 600
+        {{- end }}
         - name: logs
           {{- if and .Values.persistence.logs.enabled $comp.mountPersistence }}
           persistentVolumeClaim:

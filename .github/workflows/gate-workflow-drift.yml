@@ -1,4 +1,4 @@
-# fuze:managed template=gate-workflow-drift.yml baseline=v1 digest=sha256:46e78baf535330d51f05e8f3f44b2345a50dd2e1076ab4ea865db6797b4edb2b
+# fuze:managed template=gate-workflow-drift.yml baseline=v1 digest=sha256:d458010fbd4d6d1e30fc720e8c950a64668ef7502916d6d6f93dcbf4560992fb
 name: gate-workflow-drift
 
 # REQUIRED-check ratchet on `fuze:managed` workflow-file drift (governance/file-ownership.md).
@@ -60,44 +60,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Mirrors fuze-code-review.yml's pick-runner verbatim — see that file for the full
+  # Same chooser as fuze-code-review.yml (.github/actions/pick-runner) — see that file for the full
   # rationale. Not itself a required status context; only gate-workflow-drift below is.
   pick-runner:
-    runs-on: ${{ github.event.repository.private && 'fuze-runner' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.HARDEN_GATE_RUNNER || vars.CI_RUNNER_LABELS || 'ubuntu-latest' }}
     outputs:
       runner: ${{ steps.pick.outputs.runner }}
     steps:
+      # The chooser logic lives in ONE place, .github/actions/pick-runner
+      # (governance/ci-runners.md). A local `uses:` resolves against the workspace, so
+      # check out just that directory first.
+      - name: Checkout pick-runner action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          sparse-checkout: .github/actions/pick-runner
+          persist-credentials: false
       - id: pick
-        shell: bash
-        env:
-          IS_PRIVATE: ${{ github.event.repository.private }}
-          OWNER: ${{ github.repository_owner }}
+        uses: ./.github/actions/pick-runner
+        with:
+          force-runner: ${{ vars.HARDEN_GATE_RUNNER }}
+          pool: ${{ vars.CI_RUNNER_POOL }}
+          is-private: ${{ github.event.repository.private }}
+          owner: ${{ github.repository_owner }}
           # fuze:secret-sourcing CI_BUDGET_TOKEN=fleet — OPTIONAL org-wide Actions-billing read token; the chooser degrades to the self-hosted pool by name when unset (no repo needs to provision it)
-          BUDGET_TOKEN: ${{ secrets.CI_BUDGET_TOKEN }}
-          FORCE_RUNNER: ${{ vars.HARDEN_GATE_RUNNER }}
-        run: |
-          set -euo pipefail
-          emit() { echo "runner=$1" >> "$GITHUB_OUTPUT"; echo "selected runner: $1"; }
-
-          if [ -n "${FORCE_RUNNER:-}" ]; then
-            emit "${FORCE_RUNNER}"; exit 0
-          fi
-          if [ "${IS_PRIVATE:-}" != "true" ]; then
-            emit ubuntu-latest; exit 0
-          fi
-          if [ -z "${BUDGET_TOKEN:-}" ]; then
-            echo "::notice title=pick-runner::no CI_BUDGET_TOKEN; using the self-hosted pool (free, not budget-gated)"
-            emit fuze-runner; exit 0
-          fi
-          resp="$(curl -sS -H "Authorization: Bearer ${BUDGET_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/orgs/${OWNER}/settings/billing/actions" || true)"
-          used="$(printf '%s' "${resp}" | jq -r '.total_minutes_used // empty' 2>/dev/null || true)"
-          incl="$(printf '%s' "${resp}" | jq -r '.included_minutes // empty' 2>/dev/null || true)"
-          if printf '%s' "${used}" | grep -qE '^[0-9]+$' && printf '%s' "${incl}" | grep -qE '^[0-9]+$' && [ "${used}" -lt "${incl}" ]; then
-            emit ubuntu-latest
-          else
-            echo "::notice title=pick-runner::Actions budget exhausted or unreadable (used=${used:-?} incl=${incl:-?}) — using the self-hosted pool"
-            emit fuze-runner
-          fi
+          budget-token: ${{ secrets.CI_BUDGET_TOKEN }}
 
   gate-workflow-drift:
     needs: [pick-runner]
@@ -125,42 +111,71 @@ jobs:
           BR=$(python3 -c "import json;print(json.load(open('.fuze/manifest.json')).get('baselineRef','main'))")
           echo "ref=${BR:-main}" >> "$GITHUB_OUTPUT"
 
+      - name: Select FuzeSDLC read credential
+        id: read_auth
+        if: steps.guard.outputs.ok == 'true'
+        env:
+          APP_ID: ${{ secrets.FUZESDLC_READ_APP_ID }}
+          APP_KEY: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
+          DEPLOY_KEY: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
+        run: |
+          if [ -n "$APP_ID" ] && [ -n "$APP_KEY" ]; then
+            echo "mode=app" >> "$GITHUB_OUTPUT"
+          elif [ -n "$APP_ID" ] || [ -n "$APP_KEY" ]; then
+            echo "::error title=gate-workflow-drift::FuzeSDLC read App credentials are incomplete."
+            exit 1
+          elif [ -n "$DEPLOY_KEY" ]; then
+            echo "mode=ssh" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=gate-workflow-drift::No FuzeSDLC read credential; skipping."
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint FuzeSDLC read token
+        id: sdlc_read_token
+        if: steps.read_auth.outputs.mode == 'app'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.FUZESDLC_READ_APP_ID }}
+          private-key: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
+          owner: FuzeOne
+          repositories: FuzeSDLC
+          permission-contents: read
+
       # FULL history (fetch-depth: 0), not the shallow default — the version-count ramp in
       # scripts/gate_workflow_drift.py walks `workflow-templates/<template>`'s own commit
       # history and `governance/baseline-version.txt`'s release history to compute how many
       # releases a drifted file is behind. A shallow clone here would make every drift look
       # like "unknown provenance" (advisory-only, by design — see the script's docstring),
       # silently disabling the ratchet rather than failing loudly.
-      - name: Fetch FuzeSDLC canonical (read-only key, full history)
-        if: steps.guard.outputs.ok == 'true'
+      - name: Fetch FuzeSDLC canonical (read-only App, full history)
+        if: steps.read_auth.outputs.mode == 'app'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          repository: izzywdev/FuzeSDLC
+          repository: FuzeOne/FuzeSDLC
+          ref: ${{ steps.ref.outputs.ref }}
+          token: ${{ steps.sdlc_read_token.outputs.token }}
+          persist-credentials: false
+          fetch-depth: 0
+          path: .fuzesdlc-canonical
+
+      - name: Fetch FuzeSDLC canonical (read-only deploy key, full history)
+        if: steps.read_auth.outputs.mode == 'ssh'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: FuzeOne/FuzeSDLC
           ref: ${{ steps.ref.outputs.ref }}
           ssh-key: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
           fetch-depth: 0
           path: .fuzesdlc-canonical
 
-      - name: No deploy key — cannot check, skip rather than fail
-        if: steps.guard.outputs.ok == 'true'
-        id: keyguard
-        env:
-          KEY: ${{ secrets.FUZESDLC_DEPLOY_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then
-            echo "::notice title=gate-workflow-drift::FUZESDLC_DEPLOY_KEY not set — cannot fetch the canonical; skipping (set the read-only key to enable)."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
-        if: steps.guard.outputs.ok == 'true' && steps.keyguard.outputs.ok == 'true'
+        if: steps.guard.outputs.ok == 'true' && steps.read_auth.outputs.mode != 'skip'
         with:
           python-version: "3.12"
 
       - name: Evaluate drift
-        if: steps.guard.outputs.ok == 'true' && steps.keyguard.outputs.ok == 'true'
+        if: steps.guard.outputs.ok == 'true' && steps.read_auth.outputs.mode != 'skip'
         run: |
           python3 .fuzesdlc-canonical/scripts/gate_workflow_drift.py \
             --canonical .fuzesdlc-canonical --repo . \

@@ -73,6 +73,20 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 {{- end -}}
 
+{{/* Dedicated ServiceAccount for the backend when runtime secret fetch is on. */}}
+{{- define "fuzekeys.runtimeSecretsServiceAccountName" -}}
+{{- printf "%s-backend-runtime" (include "fuzekeys.fullname" .) -}}
+{{- end -}}
+
+{{/* ServiceAccount the backend pod actually runs as. */}}
+{{- define "fuzekeys.backendServiceAccountName" -}}
+{{- if .Values.runtimeSecrets.enabled -}}
+{{- include "fuzekeys.runtimeSecretsServiceAccountName" . -}}
+{{- else -}}
+{{- include "fuzekeys.serviceAccountName" . -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Build a FuzeInfra host: namespaced FQDN when useNamespacedDns, else raw host */}}
 {{- define "fuzekeys.fuzeHost" -}}
 {{- $ctx := .ctx -}}
