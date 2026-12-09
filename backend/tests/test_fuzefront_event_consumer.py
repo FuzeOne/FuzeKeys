@@ -223,7 +223,7 @@ def test_migration_creates_and_drops_the_event_tables():
     spec = importlib.util.spec_from_file_location("event_runtime_migration", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.down_revision == "d2026sms01"
+    assert module.down_revision == "e2026conn02"
 
     engine = sa.create_engine("sqlite:///:memory:")
     with engine.begin() as connection:

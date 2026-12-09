@@ -1,7 +1,7 @@
 """Event consumer runtime: inbox, aggregate version guard, dead letters, outbox.
 
 Revision ID: e2026evt01
-Revises: d2026sms01
+Revises: e2026conn02
 
 FKY-9 scaffolding for FuzeFront user/org events. Purely additive: new tables
 only, no existing table is touched, so downgrade is a plain drop. No payload
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "e2026evt01"
-down_revision = "d2026sms01"
+down_revision = "e2026conn02"
 branch_labels = None
 depends_on = None
 
