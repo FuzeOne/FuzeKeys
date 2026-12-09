@@ -7,11 +7,25 @@ from .agent import Agent, AgentScope
 from .api_key import ApiKey
 from .approval import ApprovalRequest, AuditLog
 from .connector import ConnectorCredential
+from .event_runtime import (
+    EventAggregateVersion,
+    EventDeadLetter,
+    EventInbox,
+    EventOutbox,
+)
+from .fuzefront_refs import RefOrg, RefOrgMember, RefUser
 from .grant import Grant
 from .identity import Identity
 from .identity_share import IdentityShare, SharePermission
 from .organization import Organization, OrganizationMember
 from .platform_identity import PlatformIdentity
+from .secret import (
+    EnvironmentSnapshot,
+    Secret,
+    SecretEnvironment,
+    SecretSnapshotEntry,
+    SecretVersion,
+)
 from .signup_script import SignupScript
 from .site import DifficultyLevel, ImplementationStatus, Site
 from .sms import SmsDevice, SmsOtpReceived, SmsOtpRequest, SmsStatistics
@@ -38,6 +52,18 @@ __all__ = [
     "ApprovalRequest",
     "AuditLog",
     "Grant",
+    "SecretEnvironment",
+    "Secret",
+    "SecretVersion",
+    "EnvironmentSnapshot",
+    "SecretSnapshotEntry",
+    "EventInbox",
+    "EventAggregateVersion",
+    "EventDeadLetter",
+    "EventOutbox",
+    "RefUser",
+    "RefOrg",
+    "RefOrgMember",
     "SmsDevice",
     "SmsOtpRequest",
     "SmsOtpReceived",
