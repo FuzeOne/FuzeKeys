@@ -1,4 +1,4 @@
-# fuze:managed template=governance-nightly.yml baseline=v1 digest=sha256:7795422cd789d2eb20e41390a879be9e74a03397b4d5de0e1d8bcb8e95c08472
+# fuze:managed template=governance-nightly.yml baseline=v1 digest=sha256:5dc12a6d48f4fe852a70a84a931b7f0e0092fe05e9ee4c7c29209e679e50b529
 name: Governance Nightly
 
 # platform-governance's nightly reconciliation sweep (governance-reconciliation skill):
@@ -20,7 +20,7 @@ name: Governance Nightly
 # to claude-code-action. Without `--permission-mode bypassPermissions`, every mutating tool
 # call (git push, gh pr/issue create, file edits) sits behind an interactive approval gate
 # that nothing can clear in headless CI and is silently denied — verified against consuming
-# repos (izzywdev/FuzeInfra) where the rung-1 claude-code-action step reported
+# repos (FuzeOne/FuzeInfra) where the rung-1 claude-code-action step reported
 # `is_error:false` with dozens of turns and real spend, `permission_denials_count` in the
 # teens, and ZERO tracking issues ever created despite running nightly for weeks. This is
 # the same class of bug already fixed in claude.yml/fuze.yml across the fleet. A post-run
@@ -73,9 +73,9 @@ jobs:
           # aborts the rung ~1s in, BEFORE any model call, with:
           #   "Workflow initiated by non-human actor: fuzeone-bot (actor not found on
           #    GitHub). Add bot to allowed_bots list or use '*' to allow all bots."
-          # Measured, not inferred: izzywdev/FuzeSales run 33508720260 (2026-09-01) shows
+          # Measured, not inferred: FuzeOne/FuzeSales run 33508720260 (2026-09-01) shows
           # `ALLOWED_BOTS: ` / `"allowed_bots": ""` immediately above that error, and
-          # izzywdev/FuzeInfra run 33505900409 fails identically in nightly-integration's
+          # FuzeOne/FuzeInfra run 33505900409 fails identically in nightly-integration's
           # autofix job. The failure is indistinguishable in a skimmed log from a provider
           # outage, which is why this was mis-attributed to "credit balance too low" —
           # that string comes from a DIFFERENT, upstream failure mode.
