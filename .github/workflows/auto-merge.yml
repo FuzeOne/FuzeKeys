@@ -1,4 +1,4 @@
-# fuze:managed template=auto-merge.yml baseline=v1 digest=sha256:0f080b370f6ac7516efae66a3476d7a4970c6d4fa90ca1a44939fc29da94bf31
+# fuze:managed template=auto-merge.yml baseline=v1 digest=sha256:b1032ba14b1dbd83d957577c048498307a0697921cdff842fae375057f2b7f88
 name: Auto Merge PR
 
 on:
@@ -26,9 +26,14 @@ jobs:
     if: github.event.pull_request.draft == false
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
+      # NO CHECKOUT, and that is deliberate. This job runs on `pull_request`, where
+      # actions/checkout defaults to the PR's own merge ref, and it now references the
+      # fuze-agent App private key (to mint the merge-arming token below). A job that holds a
+      # long-lived credential must not also materialise PR-controlled content on its runner
+      # (scripts/gate_credential_exposure.py rule R1). The only thing the checkout was used for
+      # was reading `.fuze/manifest.json`, and reading it from the PR head was itself a latent
+      # hole: a PR could set `hardening.deployOnPush` to false in its own manifest and talk the
+      # guard below out of withholding the merge. The policy is read from the DEFAULT BRANCH.
       # `hardening.deployOnPush` has been in repo-manifest.schema.json all along, described
       # as "If true, never bot-merge; merge in a deploy window." Nothing read it. The rule
       # lived in prose and in reviewers' heads, and the one workflow whose entire job is to
@@ -45,14 +50,19 @@ jobs:
       # be applied by hand in 20 repos is the same class of defect it is meant to fix.
       - name: Read the repo's bot-merge policy
         id: policy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          value=false
-          if [ -f .fuze/manifest.json ]; then
-            value=$(python3 - <<'PY'
-          import json
+          set -u
+          err="${RUNNER_TEMP}/manifest.err"
+          if raw=$(gh api "repos/${REPO}/contents/.fuze/manifest.json?ref=${DEFAULT_BRANCH}" \
+                     -H 'Accept: application/vnd.github.raw+json' 2>"$err"); then
+            value=$(RAW="$raw" python3 - <<'PY'
+          import json, os
           try:
-              with open(".fuze/manifest.json", encoding="utf-8") as f:
-                  m = json.load(f)
+              m = json.loads(os.environ["RAW"])
               h = m.get("hardening") or {}
               print("true" if h.get("deployOnPush") is True else "false")
           except Exception:
@@ -61,7 +71,14 @@ jobs:
               # DECISION_UNAVAILABLE, and for the same reason.
               print("true")
           PY
-          )
+            )
+          elif grep -q "HTTP 404" "$err"; then
+            # No manifest on the default branch: not onboarded, so no deploy-on-push policy.
+            value=false
+          else
+            # Auth, rate limit, 5xx: "could not read the policy" must not read as "no policy".
+            echo "::warning title=Auto-merge withheld::could not read .fuze/manifest.json from ${DEFAULT_BRANCH}; failing closed."
+            value=true
           fi
           echo "deployOnPush=$value" >> "$GITHUB_OUTPUT"
           echo "deployOnPush=$value"
@@ -104,6 +121,36 @@ jobs:
         run: |
           echo "::notice title=Auto-merge withheld::The head SHA has zero completed check runs. Enabling auto-merge now would arm it before any gate has reported — on a repo with no required contexts yet, that is how an onboarding PR merges itself a second after opening. This job re-runs when a check suite completes."
 
+      # WHO ARMS THE MERGE DECIDES WHETHER ANYTHING RUNS AFTER IT. Native auto-merge merges
+      # "on behalf of" whoever enabled it. Enabled with the default GITHUB_TOKEN the merge is
+      # attributed to github-actions[bot], and GitHub deliberately starts NO `push`-triggered
+      # workflow for an event caused by GITHUB_TOKEN (the anti-recursion rule). Every PR this
+      # job merged therefore landed on the default branch silently: no deploy, no release, no
+      # tag, no publish-on-push. In the hub that was v1.36.0 .. v1.39.0, each needing a manual
+      # `cut-baseline-tag` dispatch before the `v1` alias consumers pin to moved (#604 was
+      # `merged_by: github-actions[bot]`; #563, merged by a person, did fire it).
+      # So arm the merge with a short-lived, repo-scoped fuze-agent App installation token
+      # instead: GitHub App tokens are exempt from that rule, auto-merge stays exactly as it
+      # was, and the merge's push event now starts the repo's push workflows. If the App
+      # secrets are unset or the mint fails the step falls back to GITHUB_TOKEN with a warning:
+      # the PR still merges, only the downstream push workflows stay skipped, as before.
+      # fuze:secret-sourcing FUZE_AGENT_APP_ID=fleet — provision-secrets.yml (FLEET_SOURCED); merge-arming identity
+      # fuze:secret-sourcing FUZE_AGENT_APP_PRIVATE_KEY=fleet — provision-secrets.yml (FLEET_SOURCED); merge-arming identity
+      - name: Mint fuze-agent App token (merge-arming identity)
+        id: merge_app
+        if: |
+          steps.policy.outputs.deployOnPush != 'true' &&
+          steps.checks.outputs.completed != '0' &&
+          (github.event.pull_request.user.login == github.repository_owner ||
+           contains(github.event.pull_request.labels.*.name, 'auto-merge'))
+        continue-on-error: true
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.FUZE_AGENT_APP_ID }}
+          private-key: ${{ secrets.FUZE_AGENT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Enable auto-merge
         if: |
           steps.policy.outputs.deployOnPush != 'true' &&
@@ -111,6 +158,12 @@ jobs:
           (github.event.pull_request.user.login == github.repository_owner ||
            contains(github.event.pull_request.labels.*.name, 'auto-merge'))
         run: |
-          gh pr merge ${{ github.event.pull_request.number }} --auto --squash --delete-branch
+          if [ -z "${MERGE_APP_TOKEN:-}" ]; then
+            echo "::warning title=auto-merge-identity::No fuze-agent App token (App secrets unset or the mint failed): arming auto-merge with GITHUB_TOKEN. The PR will merge, but GitHub will NOT start push-triggered workflows for that merge (no release/deploy/tag on push)."
+          fi
+          # --repo is REQUIRED now that this job has no checkout: without a git remote `gh pr merge`
+          # cannot infer the repository and dies with "fatal: not a git repository".
+          gh pr merge ${{ github.event.pull_request.number }} --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MERGE_APP_TOKEN: ${{ steps.merge_app.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.merge_app.outputs.token || secrets.GITHUB_TOKEN }}

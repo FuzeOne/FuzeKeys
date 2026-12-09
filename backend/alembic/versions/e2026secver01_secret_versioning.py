@@ -6,7 +6,7 @@ prior values. All value storage is ciphertext; these tables never hold
 plaintext.
 
 Revision ID: e2026secver01
-Revises: d2026sms01
+Revises: e2026evt02
 """
 
 import sqlalchemy as sa
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "e2026secver01"
-down_revision = "d2026sms01"
+down_revision = "e2026evt02"
 branch_labels = None
 depends_on = None
 
