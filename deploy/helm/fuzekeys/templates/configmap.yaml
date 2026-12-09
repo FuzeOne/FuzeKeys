@@ -26,6 +26,11 @@ data:
   REACT_APP_API_URL: {{ .Values.config.apiBaseUrl | quote }}
   ALLOWED_HOSTS: {{ .Values.config.allowedHosts | default "localhost,127.0.0.1,*.localhost" | quote }}
   PYTHONPATH: "/app"
+  OTEL_ENABLED: {{ .Values.telemetry.enabled | quote }}
+  {{- if .Values.telemetry.otlpEndpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.telemetry.otlpEndpoint | quote }}
+  {{- end }}
+  APP_VERSION: {{ .Chart.AppVersion | quote }}
 {{- if .Values.vault.enabled }}
 ---
 # Vault server config (transit engine, persistent file storage). The image

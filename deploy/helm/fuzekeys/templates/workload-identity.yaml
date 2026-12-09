@@ -8,6 +8,6 @@ metadata:
     security.fuze.dev/workload-identity: "true"
 data:
   service: service:fuzekeys
-  serviceAccountName: {{ include "fuzekeys.serviceAccountName" . }}
+  serviceAccountName: {{ include "fuzekeys.backendServiceAccountName" . }}
   scopes: vault:credentials:lease vault:credentials:update
   tokenTtlSeconds: "600"

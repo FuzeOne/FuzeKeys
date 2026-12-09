@@ -9,6 +9,11 @@ from fastapi import HTTPException
 from fuzefront_service_auth import TokenVerificationError
 
 from app.security import fuzefront_auth
+from app.security.connector_authz import (
+    connector_resource_key,
+    connector_tenant,
+    require_connector_permission,
+)
 
 
 @pytest.mark.asyncio
@@ -36,6 +41,36 @@ async def test_delegation_keeps_verified_tenant_in_request_state(monkeypatch):
     assert result.tenant_id == "verified-tenant"
     assert request.state.delegated_identity is delegated
     assert request.state.machine_identity.tenant_id is None
+
+
+@pytest.mark.asyncio
+async def test_personal_delegation_uses_only_the_verified_subject(monkeypatch):
+    identity = fuzefront_auth.Identity(
+        subject="owner",
+        scopes=frozenset({"connectors:metadata"}),
+        audience="service:fuzekeys",
+        actor={"sub": "svc:caller"},
+        token_kind="fuze-delegation",
+        tenant_id=None,
+    )
+    assert connector_tenant(identity) is None
+    assert connector_resource_key(None, "owner", "google-gmail")
+    # Personal custody is authorized by the verified delegation subject, so it
+    # does not call a tenant-scoped platform decision service.
+    await require_connector_permission(identity, "google-gmail", "read")
+
+
+def test_personal_delegation_rejects_an_invalid_subject():
+    identity = fuzefront_auth.Identity(
+        subject=" ",
+        scopes=frozenset({"connectors:metadata"}),
+        audience="service:fuzekeys",
+        actor={"sub": "svc:caller"},
+        token_kind="fuze-delegation",
+        tenant_id=None,
+    )
+    with pytest.raises(HTTPException, match="Verified connector subject required"):
+        connector_tenant(identity)
 
 
 class DelegationVerifierTests(TestCase):
@@ -88,3 +123,17 @@ class DelegationVerifierTests(TestCase):
             fuzefront_auth._introspect("inactive-token")
 
         self.assertEqual(error.exception.status_code, 401)
+
+
+@pytest.mark.parametrize("token_kind", [None, "fuze-workload", "fuze-user"])
+def test_only_a_user_delegation_may_omit_the_tenant(token_kind):
+    identity = SimpleNamespace(subject="owner", tenant_id=None, token_kind=token_kind)
+    with pytest.raises(HTTPException, match="Verified connector tenant required"):
+        connector_tenant(identity)
+
+
+def test_user_delegation_without_tenant_is_personal_scope():
+    identity = SimpleNamespace(
+        subject="owner", tenant_id=None, token_kind="fuze-delegation"
+    )
+    assert connector_tenant(identity) is None

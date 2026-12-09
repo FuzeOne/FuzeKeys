@@ -81,6 +81,74 @@ def _publish_runtime_token(token):
         pass
 
 
+def _ensure_k8s_auth(root_token):
+    """Kubernetes auth role + least-privilege read policy for runtime secret fetch.
+
+    No-op unless RUNTIME_SECRETS_K8S_AUTH=true (chart value runtimeSecrets.enabled).
+    Idempotent. The role binds ONE ServiceAccount in THIS namespace with a fixed
+    audience; the policy is read-only on a single KV path. Secret VALUES are never
+    written here - seed them out of band (docs/security/runtime-secret-fetch.md).
+    """
+    if os.environ.get("RUNTIME_SECRETS_K8S_AUTH", "").lower() != "true":
+        return
+    role = os.environ["RUNTIME_SECRETS_ROLE"]
+    sa_name = os.environ["RUNTIME_SECRETS_SA_NAME"]
+    audience = os.environ.get("RUNTIME_SECRETS_AUDIENCE", "vault")
+    kv_path = os.environ.get("RUNTIME_SECRETS_KV_PATH", "runtime/backend").strip("/")
+    with open(
+        "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt", encoding="utf-8"
+    ) as fh:
+        ca_cert = fh.read()
+    try:
+        _req(
+            "/v1/sys/auth/kubernetes",
+            {"type": "kubernetes"},
+            token=root_token,
+            method="POST",
+        )
+    except Exception:
+        pass  # already enabled
+    # Client JWT is used as the reviewer (the SA holds system:auth-delegator);
+    # no long-lived reviewer token is stored in Vault.
+    _req(
+        "/v1/auth/kubernetes/config",
+        {
+            "kubernetes_host": "https://kubernetes.default.svc",
+            "kubernetes_ca_cert": ca_cert,
+            "disable_local_ca_jwt": True,
+        },
+        token=root_token,
+        method="POST",
+    )
+    policy_name = f"fuzekeys-runtime-{role}"
+    policy = f'path "{KV_MOUNT}/data/{kv_path}" {{ capabilities = ["read"] }}\n'
+    _req(
+        f"/v1/sys/policies/acl/{policy_name}",
+        {"policy": policy},
+        token=root_token,
+        method="PUT",
+    )
+    _req(
+        f"/v1/auth/kubernetes/role/{role}",
+        {
+            "bound_service_account_names": [sa_name],
+            "bound_service_account_namespaces": [K8S_NAMESPACE],
+            "audience": audience,
+            "token_policies": [policy_name],
+            "token_no_default_policy": True,
+            "token_ttl": "15m",
+            "token_max_ttl": "1h",
+        },
+        token=root_token,
+        method="POST",
+    )
+    print(
+        f"vault-bootstrap: kubernetes auth role '{role}' bound to SA "
+        f"'{sa_name}' ({K8S_NAMESPACE}), policy '{policy_name}' ready.",
+        flush=True,
+    )
+
+
 def main():
     # 1. Wait for Vault to answer.
     for _ in range(60):
@@ -167,6 +235,7 @@ def main():
         method="POST",
     )
     _publish_runtime_token(issued["auth"]["client_token"])
+    _ensure_k8s_auth(root_token)
     print(
         f"vault-bootstrap: transit '{TRANSIT_KEY}', kv-v2 '{KV_MOUNT}', and scoped backend token ready; done.",
         flush=True,

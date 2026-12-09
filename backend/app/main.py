@@ -22,12 +22,14 @@ from app.routers import (
     infrastructure,
     llm_scraper,
     platform_identity,
+    secrets,
     site_integrations,
     sms,
 )
 
 # Temporarily use mock sites router
 # from app.routers import sites
+from app.telemetry import init_tracing
 from app.utils.logging import setup_logging
 from app.utils.pagination import Page, paginate
 
@@ -493,6 +495,7 @@ app.include_router(
 )
 app.include_router(identities.router, prefix="/api/v1/identities", tags=["Identities"])
 app.include_router(accounts.router, prefix="/api/v1/accounts", tags=["Accounts"])
+app.include_router(secrets.router, prefix="/api/v1/secrets", tags=["Secrets"])
 app.include_router(automation.router, prefix="/api/v1/automation", tags=["Automation"])
 app.include_router(chat.router, prefix="/api/v1/chat", tags=["Chat"])
 app.include_router(sms.router, tags=["SMS"])
@@ -505,6 +508,10 @@ app.include_router(site_integrations.router, tags=["Site Integrations"])
 app.include_router(broker_router.router, tags=["Secret Broker"])
 app.include_router(connectors.router, tags=["Connectors"])
 app.include_router(sites_router, tags=["Sites Management"])
+
+# Tracing is OFF unless OTEL_ENABLED + OTEL_EXPORTER_OTLP_ENDPOINT are set.
+# Every span is scrubbed (see app/telemetry.py) before export.
+init_tracing(app)
 
 
 @app.get(

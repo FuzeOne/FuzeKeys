@@ -26,6 +26,11 @@ from app.utils.pagination import Page, PageInfo
 from ..database import get_db
 from ..models.account import Account
 from ..models.identity import Identity
+from ..runtime_secrets import (
+    RuntimeSecretError,
+    get_runtime_client,
+    runtime_secrets_enabled,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +52,12 @@ router = APIRouter(prefix="/api/credentials", tags=["Credentials"])
 #      operate with an insecure or absent key.
 ENCRYPTION_KEY = os.getenv("CREDENTIAL_ENCRYPTION_KEY")
 
-if not ENCRYPTION_KEY or not ENCRYPTION_KEY.strip():
+if runtime_secrets_enabled() and not (ENCRYPTION_KEY and ENCRYPTION_KEY.strip()):
+    logger.info(
+        "CREDENTIAL_ENCRYPTION_KEY will be fetched at runtime via workload "
+        "identity (RUNTIME_SECRETS_ENABLED); it is not in the environment."
+    )
+elif not ENCRYPTION_KEY or not ENCRYPTION_KEY.strip():
     logger.warning(
         "CREDENTIAL_ENCRYPTION_KEY is not set. Credential encryption/decryption "
         "endpoints will fail closed with HTTP 503 until a valid Fernet key is "
@@ -68,6 +78,12 @@ else:
         )
 
 
+_RUNTIME_KEY_REF = (
+    os.getenv("RUNTIME_SECRETS_ENCRYPTION_KEY_PATH", "runtime/backend"),
+    os.getenv("RUNTIME_SECRETS_ENCRYPTION_KEY_FIELD", "credential_encryption_key"),
+)
+
+
 def _get_cipher() -> Fernet:
     """Return a Fernet cipher built from CREDENTIAL_ENCRYPTION_KEY.
 
@@ -76,6 +92,22 @@ def _get_cipher() -> Fernet:
     instead of using an insecure key. All encrypt/decrypt calls go through here.
     """
     key = ENCRYPTION_KEY
+    if (not key or not key.strip()) and runtime_secrets_enabled():
+        # Runtime-fetch mode: the key lives only in Vault, fetched with the pod's
+        # workload identity and cached in memory. Fail closed on any error.
+        try:
+            client = get_runtime_client()
+            key = client.get(*_RUNTIME_KEY_REF) if client else None
+        except RuntimeSecretError as exc:
+            logger.error("Refusing credential crypto operation: %s", exc)
+            log_security_event(
+                "credential_crypto_unavailable",
+                details={"reason": "runtime_secret_unavailable"},
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="Credential encryption is not configured",
+            )
     if not key or not key.strip():
         logger.error(
             "Refusing credential crypto operation: CREDENTIAL_ENCRYPTION_KEY is "
