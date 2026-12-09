@@ -16,6 +16,7 @@ from .event_runtime import (
 from .fuzefront_refs import RefOrg, RefOrgMember, RefUser
 from .grant import Grant
 from .identity import Identity
+from .identity_share import IdentityShare, SharePermission
 from .organization import Organization, OrganizationMember
 from .platform_identity import PlatformIdentity
 from .secret import (
@@ -34,6 +35,8 @@ from .vault_assets import ApiCredential, IdentityCard
 __all__ = [
     "User",
     "Identity",
+    "IdentityShare",
+    "SharePermission",
     "Account",
     "AccountStage",
     "StageType",

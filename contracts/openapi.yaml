@@ -163,6 +163,190 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identities/shared:
+    get:
+      tags:
+      - Identities
+      summary: List Shared Identities
+      description: Identities shared with the current user (non-secret metadata only).
+      operationId: get_identities_shared
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_SharedIdentityResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identities/shared/{identity_id}:
+    get:
+      tags:
+      - Identities
+      summary: Get Shared Identity
+      description: Non-secret metadata of an identity shared with the current user.
+      operationId: get_identities_shared_by_identity_id
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: identity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Identity Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharedIdentityResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identities/{identity_id}/shares:
+    post:
+      tags:
+      - Identities
+      summary: Create Share
+      description: Share an identity with another active member of its organization.
+      operationId: post_identities_by_identity_id_shares
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: identity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Identity Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Identities
+      summary: List Shares
+      description: List active shares of an identity (owner only).
+      operationId: get_identities_by_identity_id_shares
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: identity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Identity Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_ShareResponse_'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/identities/{identity_id}/shares/{share_id}:
+    delete:
+      tags:
+      - Identities
+      summary: Revoke Share
+      description: Revoke a share (owner only). Takes effect on the grantee's next request.
+      operationId: delete_identities_by_identity_id_shares_by_share_id
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: identity_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Identity Id
+      - name: share_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Share Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/identities/{identity_id}:
     get:
       tags:
@@ -4499,6 +4683,34 @@ components:
       - items
       - page
       title: Page[IdentityListResponse]
+    Page_ShareResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ShareResponse'
+          type: array
+          title: Items
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      type: object
+      required:
+      - items
+      - page
+      title: Page[ShareResponse]
+    Page_SharedIdentityResponse_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SharedIdentityResponse'
+          type: array
+          title: Items
+        page:
+          $ref: '#/components/schemas/PageInfo'
+      type: object
+      required:
+      - items
+      - page
+      title: Page[SharedIdentityResponse]
     Page_SiteResponse_:
       properties:
         items:
@@ -4597,6 +4809,104 @@ components:
       - scraper_id
       - version
       title: ScraperResponse
+    ShareCreate:
+      properties:
+        grantee_user_id:
+          type: integer
+          title: Grantee User Id
+        permission:
+          $ref: '#/components/schemas/SharePermission'
+          default: view
+      additionalProperties: false
+      type: object
+      required:
+      - grantee_user_id
+      title: ShareCreate
+    SharePermission:
+      type: string
+      enum:
+      - view
+      - use
+      title: SharePermission
+      description: What a grantee may do with a shared identity.
+    ShareResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        identity_id:
+          type: integer
+          title: Identity Id
+        grantee_user_id:
+          type: integer
+          title: Grantee User Id
+        permission:
+          type: string
+          title: Permission
+        granted_by:
+          type: integer
+          title: Granted By
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Created At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+      type: object
+      required:
+      - id
+      - identity_id
+      - grantee_user_id
+      - permission
+      - granted_by
+      - created_at
+      - revoked_at
+      title: ShareResponse
+    SharedIdentityResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        org_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Org Id
+        owner_user_id:
+          type: integer
+          title: Owner User Id
+        access:
+          type: string
+          title: Access
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - org_id
+      - owner_user_id
+      - access
+      - created_at
+      title: SharedIdentityResponse
+      description: 'Non-secret metadata only: no encrypted_* fields, ever.'
     SigninRequest:
       properties:
         site:
