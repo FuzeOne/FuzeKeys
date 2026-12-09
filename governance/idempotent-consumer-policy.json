@@ -1,0 +1,9 @@
+{
+  "$comment": "idempotent-consumer policy — read by scripts/gate_idempotent_consumer.py (gate-idempotent-consumer). Lists the ONLY paths where raw Kafka consumer instantiation is permitted (the shared consumer runtime). Every other raw consumer call is a violation. Empty allowedConsumerPaths is correct for a repo with no consumer runtime yet.",
+  "mode": "fail",
+  "owner": "@izzywdev",
+  "allowedConsumerPaths": [],
+  "ratchet": {
+    "knownFailing": {}
+  }
+}
