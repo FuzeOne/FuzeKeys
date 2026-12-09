@@ -59,6 +59,9 @@ class Identity(Base):
     accounts = relationship(
         "Account", back_populates="identity", cascade="all, delete-orphan"
     )
+    shares = relationship(
+        "IdentityShare", cascade="all, delete-orphan", passive_deletes=True
+    )
 
     def __repr__(self):
         return f"<Identity(id={self.id}, name='{self.name}', user_id={self.user_id})>"
