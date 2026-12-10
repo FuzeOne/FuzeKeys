@@ -1,4 +1,4 @@
-# fuze:managed template=auto-merge.yml baseline=v1 digest=sha256:b1032ba14b1dbd83d957577c048498307a0697921cdff842fae375057f2b7f88
+# fuze:managed template=auto-merge.yml baseline=v1 digest=sha256:acac1dcdfb81a9eb80d9e912d09dda2f2a0f5b498be288e508ad01e82a1bae1a
 name: Auto Merge PR
 
 on:
@@ -144,7 +144,7 @@ jobs:
           (github.event.pull_request.user.login == github.repository_owner ||
            contains(github.event.pull_request.labels.*.name, 'auto-merge'))
         continue-on-error: true
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.FUZE_AGENT_APP_ID }}
           private-key: ${{ secrets.FUZE_AGENT_APP_PRIVATE_KEY }}
