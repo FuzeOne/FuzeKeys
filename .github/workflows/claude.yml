@@ -1,4 +1,4 @@
-# fuze:managed template=claude.yml baseline=v1 digest=sha256:e5641bf9b952798a5beab479ecadc5fb8078c90902ce85bca4a5089674a49eeb
+# fuze:managed template=claude.yml baseline=v1 digest=sha256:ecd49d57c3fb7995204a91cfe255186335d22b1a750f17880bc5e8eb027e4884
 name: Claude
 
 # Lets maintainers delegate work to Claude by mentioning @claude in an issue,
@@ -126,10 +126,20 @@ jobs:
       - name: Mint fuze-agent App token (coder identity)
         id: coder_app
         continue-on-error: true
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.FUZE_AGENT_APP_ID }}
           private-key: ${{ secrets.FUZE_AGENT_APP_PRIVATE_KEY }}
+          # Least-privilege: scope the minted installation token to exactly what the coder
+          # needs — commit/push (contents), and comment on the PR/issue. WITHOUT these it
+          # inherits the fuze-agent App installation's FULL permission set, incl.
+          # `workflows: write`; this job runs PR-head content, so that is an escalation path
+          # (a PR-head script could push a secret-reading workflow). workflows/actions/
+          # administration are deliberately NOT granted. Same fix as fuze.yml; see
+          # izzywdev/FuzeFront#1699 (Codex security P1).
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - name: Resolve coding identity (fuze-agent App; GITHUB_TOKEN fallback)
         id: coder
         env:
