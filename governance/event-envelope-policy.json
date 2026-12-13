@@ -1,0 +1,5 @@
+{
+  "$comment": "gate-event-envelope policy. Seeded by sdlc-bootstrap. Flip mode to 'ratchet' and populate knownUnhandled with the suggested baseline entries before enforcing. Run 'python scripts/gate_event_envelope.py --report' to generate the suggested baseline.",
+  "mode": "baseline-pending",
+  "knownUnhandled": []
+}

@@ -1,0 +1,6 @@
+{
+  "$comment": "gate-outbox policy. Seeded by sdlc-bootstrap. runtimePaths lists file prefixes where direct producer calls are legitimate (e.g. the outbox relay worker). Flip mode to 'ratchet' once runtimePaths is correct and the knownUnhandled baseline is set.",
+  "mode": "baseline-pending",
+  "runtimePaths": [],
+  "knownUnhandled": []
+}
