@@ -16,7 +16,7 @@ spec:
   # pii-tokenizer stack ships in the chart but is gated OFF in values-contabo).
   project: fuzekeys
   source:
-    repoURL: https://github.com/izzywdev/FuzeKeys.git
+    repoURL: https://github.com/FuzeOne/FuzeKeys.git
     targetRevision: master
     path: deploy/helm/fuzekeys
     helm:
