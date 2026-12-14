@@ -1,4 +1,4 @@
-# fuze:managed template=gate-workflow-drift.yml baseline=v1 digest=sha256:d458010fbd4d6d1e30fc720e8c950a64668ef7502916d6d6f93dcbf4560992fb
+# fuze:managed template=gate-workflow-drift.yml baseline=v1 digest=sha256:d41c3109d52976a0b48412331d40d31cc8bbaa6fecf2260f98aa2df170835611
 name: gate-workflow-drift
 
 # REQUIRED-check ratchet on `fuze:managed` workflow-file drift (governance/file-ownership.md).
@@ -73,7 +73,10 @@ jobs:
       - name: Checkout pick-runner action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          sparse-checkout: .github/actions/pick-runner
+          # .fuze carries the manifest whose ci.runner the chooser honours.
+          sparse-checkout: |
+            .github/actions/pick-runner
+            .fuze
           persist-credentials: false
       - id: pick
         uses: ./.github/actions/pick-runner
@@ -134,7 +137,7 @@ jobs:
       - name: Mint FuzeSDLC read token
         id: sdlc_read_token
         if: steps.read_auth.outputs.mode == 'app'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.FUZESDLC_READ_APP_ID }}
           private-key: ${{ secrets.FUZESDLC_READ_APP_PRIVATE_KEY }}
