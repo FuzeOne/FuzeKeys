@@ -1,0 +1,5 @@
+{
+  "_comment": "FuzeKeys consumes events but does not own topics. Schema v2 conformance. See data-consistency-standard.md §3.",
+  "mode": "baseline-pending",
+  "knownUnhandled": ["scripts/__tests__/test_gate_event_envelope.py:80"]
+}

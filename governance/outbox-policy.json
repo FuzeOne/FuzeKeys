@@ -1,0 +1,6 @@
+{
+  "_comment": "FuzeKeys is an event consumer; no outbox relay needed. See data-consistency-standard.md §3.",
+  "mode": "baseline-pending",
+  "exemptPaths": ["scripts/__tests__/"],
+  "knownUnhandled": []
+}
