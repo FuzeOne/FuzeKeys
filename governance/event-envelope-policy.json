@@ -1,0 +1,5 @@
+{
+  "$comment": "gate-event-envelope policy (data-consistency-standard §3). mode=baseline-pending: full scan, warn, suggest baseline, exit 0. Flip to 'ratchet' and populate knownUnhandled once findings are reviewed.",
+  "mode": "baseline-pending",
+  "knownUnhandled": []
+}

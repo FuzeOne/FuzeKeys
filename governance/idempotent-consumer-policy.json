@@ -1,0 +1,6 @@
+{
+  "$comment": "gate-idempotent-consumer policy (data-consistency-standard §4). mode=baseline-pending: full scan, warn, suggest baseline, exit 0. runtimePaths: list paths that ARE the shared consumer runtime (allowed to use raw Kafka consumer APIs). Flip to 'ratchet' once findings are reviewed.",
+  "mode": "baseline-pending",
+  "runtimePaths": [],
+  "knownUnhandled": []
+}
