@@ -31,12 +31,7 @@
 
 tools:
 
-  get_connectors_google_gmail_recent_messages:
-    mutates: false
-    reason: >-
-      Reads Gmail metadata through a server-side vaulted OAuth token; the token
-      itself is never returned to the MCP caller
-  get_connectors_google_gmail_status:
+  get_connectors_google_gmail:
     mutates: false
     reason: >-
       Returns only connection state and non-secret configuration
