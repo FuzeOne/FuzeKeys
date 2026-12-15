@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "mode": "baseline-pending",
+  "relayPaths": [],
+  "knownUnhandled": [],
+  "note": "Seeded by sdlc-bootstrap. relayPaths lists the outbox relay implementation files that are allowed to call produce() directly. Flip mode to 'ratchet' once the baseline is established."
+}

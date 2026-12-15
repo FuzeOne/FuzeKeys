@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "mode": "baseline-pending",
+  "knownUnhandled": [],
+  "note": "Seeded by sdlc-bootstrap. Flip mode to 'ratchet' and populate knownUnhandled once a baseline scan confirms all existing topic schemas comply with envelope v2."
+}

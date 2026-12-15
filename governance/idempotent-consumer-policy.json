@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "mode": "baseline-pending",
+  "runtimePaths": [],
+  "knownUnhandled": [],
+  "note": "Seeded by sdlc-bootstrap. runtimePaths lists the consumer runtime implementation files allowed to use raw AIOKafkaConsumer. Flip mode to 'ratchet' once the baseline is established."
+}
