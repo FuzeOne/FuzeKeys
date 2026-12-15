@@ -69,12 +69,12 @@ frontend:
 
 persistence:
   logs:
-    enabled: true
+    enabled: false
     storageClass: local-path
     accessMode: ReadWriteOnce
     size: 2Gi
   data:
-    enabled: true
+    enabled: false
     storageClass: local-path
     accessMode: ReadWriteOnce
     size: 5Gi
