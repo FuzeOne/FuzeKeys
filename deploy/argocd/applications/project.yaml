@@ -21,7 +21,7 @@ spec:
 
   # Only this repo may be a source for Applications in this project.
   sourceRepos:
-    - https://github.com/izzywdev/FuzeKeys.git
+    - https://github.com/FuzeOne/FuzeKeys.git
 
   # The workload lands in `fuzekeys`; the app-of-apps + sealed Applications live
   # in `argocd`. FuzeKeys NEVER deploys into the shared `fuzeinfra` namespace.
