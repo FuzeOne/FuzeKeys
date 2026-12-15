@@ -1,0 +1,6 @@
+{
+  "mode": "baseline-pending",
+  "knownUnhandled": [],
+  "allowedPaths": [],
+  "comment": "Seeded by sdlc-bootstrap. Add the shared consumer runtime module path to allowedPaths. Flip mode to 'ratchet' once findings are reviewed."
+}

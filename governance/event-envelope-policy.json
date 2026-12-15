@@ -1,0 +1,5 @@
+{
+  "mode": "baseline-pending",
+  "knownUnhandled": [],
+  "comment": "Seeded by sdlc-bootstrap. Flip mode to 'ratchet' once you have reviewed all findings from --report and set knownUnhandled to the accepted baseline."
+}
