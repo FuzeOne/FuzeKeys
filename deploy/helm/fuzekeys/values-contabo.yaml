@@ -113,7 +113,7 @@ federatedMount:
 tokenizer:
   enabled: false
   image:
-    repository: ghcr.io/fuzeone/fuzekeys-pii-tokenizer
+    repository: fuzeone/fuzekeys-pii-tokenizer
     tag: b634ea851742a9928b0af059f1cdd4f4ab6d14ff
 vaultBootstrap:
   enabled: true
