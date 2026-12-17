@@ -1,0 +1,6 @@
+{
+  "_comment": "Consumer runtime lives in backend/app/events/. See data-consistency-standard.md §4.",
+  "mode": "baseline-pending",
+  "runtimePaths": ["backend/app/events/", "scripts/__tests__/"],
+  "knownUnhandled": []
+}
