@@ -42,6 +42,9 @@ secrets:
 # ---- MVP: backend + frontend + migrate ON --------------------------------
 backend:
   enabled: true
+  image:
+    repository: fuzeone/fuzekeys/backend
+    tag: 30c36352779be4b0d8d726fc3e994cda85b11ee9
   # The existing local-path PVCs are pinned to a retired elastic node. Keep the
   # claims rendered (no destructive prune) but use emptyDir for these cache/log
   # paths; durable application data is in Postgres and credentials are in Vault.
@@ -56,6 +59,9 @@ migrate:
 
 frontend:
   enabled: true
+  image:
+    repository: fuzeone/fuzekeys/frontend
+    tag: 30c36352779be4b0d8d726fc3e994cda85b11ee9
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 64Mi }
@@ -63,12 +69,12 @@ frontend:
 
 persistence:
   logs:
-    enabled: true
+    enabled: false
     storageClass: local-path
     accessMode: ReadWriteOnce
     size: 2Gi
   data:
-    enabled: true
+    enabled: false
     storageClass: local-path
     accessMode: ReadWriteOnce
     size: 5Gi
@@ -106,6 +112,9 @@ federatedMount:
 # The unrelated PII/tokenizer services remain off.
 tokenizer:
   enabled: false
+  image:
+    repository: fuzeone/fuzekeys-pii-tokenizer
+    tag: b634ea851742a9928b0af059f1cdd4f4ab6d14ff
 vaultBootstrap:
   enabled: true
 presidio:
@@ -152,8 +161,8 @@ mcp:
   enabled: true
   replicas: 1
   image:
-    repository: ghcr.io/izzywdev/fuze-mcp-gateway
-    tag: "0.1.0"
+    repository: ghcr.io/fuzeone/fuze-mcp-gateway
+    tag: "9a0218e1f232"
     pullPolicy: Always
   # Empty = derive from the in-cluster backend Service, i.e.
   # http://fuzekeys-backend:8002. Set explicitly only to override.
