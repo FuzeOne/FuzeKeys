@@ -544,7 +544,7 @@ jobs:
       # safe direction for a security gate is to run and go red, never to quietly not run.
       - name: Upload SARIF (skipped on private repos — code scanning unavailable)
         if: always() && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -625,7 +625,7 @@ jobs:
       # long note on the same step in gate-sast above for why this is not continue-on-error.
       - name: Upload SARIF (skipped on private repos — code scanning unavailable)
         if: always() && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy.sarif
           category: trivy
@@ -670,7 +670,7 @@ jobs:
       # long note on the same step in gate-sast above for why this is not continue-on-error.
       - name: Upload SARIF (skipped on private repos — code scanning unavailable)
         if: always() && !github.event.repository.private
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: authz.sarif
           category: authz
