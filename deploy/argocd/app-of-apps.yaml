@@ -4,7 +4,7 @@ metadata:
   name: fuzekeys-apps
   namespace: argocd
   annotations:
-    fuzekeys.io/owner-repo: izzywdev/FuzeKeys
+    fuzekeys.io/owner-repo: FuzeOne/FuzeKeys
 spec:
   # Root "app of apps": Argo watches deploy/argocd/applications/ and reconciles
   # every child Application it finds there (recurse). Register THIS one manifest
@@ -19,7 +19,7 @@ spec:
   # stay isolated under the `fuzekeys` project via the child Applications.
   project: default
   source:
-    repoURL: https://github.com/izzywdev/FuzeKeys.git
+    repoURL: https://github.com/FuzeOne/FuzeKeys.git
     targetRevision: master
     path: deploy/argocd/applications
     directory:

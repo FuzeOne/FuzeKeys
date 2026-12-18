@@ -108,8 +108,8 @@ jobs:
           file: pii-tokenizer/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzekeys/pii-tokenizer:latest
-            ghcr.io/izzywdev/fuzekeys/pii-tokenizer:${{ needs.version.outputs.appversion }}
-            ghcr.io/izzywdev/fuzekeys/pii-tokenizer:${{ github.sha }}
+            ghcr.io/fuzeone/fuzekeys-pii-tokenizer:latest
+            ghcr.io/fuzeone/fuzekeys-pii-tokenizer:${{ needs.version.outputs.appversion }}
+            ghcr.io/fuzeone/fuzekeys-pii-tokenizer:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
