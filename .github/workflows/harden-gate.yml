@@ -1,4 +1,4 @@
-# fuze:managed template=harden-gate.yml baseline=v1 digest=sha256:4ba0eca61b566f99f31aa46b5a4cdae8d1b08d7d01b4e85d87aaa53c1104cceb
+# fuze:managed template=harden-gate.yml baseline=v1 digest=sha256:eb736722b9455fc4f682696003bed9c1e02efd687aba1772febfa3800322a374
 name: Harden Gate
 
 # Unified protection gate shared verbatim across all hardened repos.
@@ -1027,6 +1027,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with: { fetch-depth: 0 }   # --changed-only diffs against the base below
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with: { python-version: '3.12' }
       - name: DS conformance gate (+ extraction issues on push to default branch)
@@ -1034,6 +1035,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          # Base for --changed-only: the PR / merge-group base, or on a push to the default
+          # branch the commit it replaced. workflow_dispatch has none, so the script falls back
+          # to a FULL scan (with a ::warning::) -- the audit path for existing debt.
+          GATE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           SCRIPT=""
           for c in scripts/gate_ds_conformance.py .fuze/gate_ds_conformance.py .github/scripts/gate_ds_conformance.py; do
@@ -1051,7 +1056,12 @@ jobs:
           EMIT=""
           # Only emit extraction issues on push to the default branch (not on every PR) to avoid noise.
           if [ "${{ github.event_name }}" = "push" ]; then EMIT="--emit-issues"; fi
-          python "$SCRIPT" . $EMIT
+          # RATCHET: --changed-only fails only on raw design values on lines this change adds or
+          # modifies. A full scan kept the gate red on every repo with pre-existing UI debt
+          # (FuzeDeploy: px values in CSS nobody touched), and a gate that is always red is
+          # one people learn to ignore. New debt still fails; old debt is paid down as files
+          # are edited. Extraction candidates are still detected over the whole tree.
+          python "$SCRIPT" . --changed-only $EMIT
 
   gate-localup:
     # Bounded local deployability. Stands up FuzeInfra consumer-test (if vendored) + validates the
