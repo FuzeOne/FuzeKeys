@@ -43,8 +43,8 @@ secrets:
 backend:
   enabled: true
   image:
-    repository: fuzeone/fuzekeys/backend
-    tag: 30c36352779be4b0d8d726fc3e994cda85b11ee9
+    repository: fuzeone/fuzekeys-backend
+    tag: 80d1ed7b2f8d41af67d583c62fa58b54205ff764
   # The existing local-path PVCs are pinned to a retired elastic node. Keep the
   # claims rendered (no destructive prune) but use emptyDir for these cache/log
   # paths; durable application data is in Postgres and credentials are in Vault.
@@ -60,8 +60,8 @@ migrate:
 frontend:
   enabled: true
   image:
-    repository: fuzeone/fuzekeys/frontend
-    tag: 30c36352779be4b0d8d726fc3e994cda85b11ee9
+    repository: fuzeone/fuzekeys-frontend
+    tag: 80d1ed7b2f8d41af67d583c62fa58b54205ff764
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 64Mi }
