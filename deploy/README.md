@@ -118,7 +118,8 @@ tunnel — **applied by FuzeInfra's handler**, not from this repo.
 ## Images / release
 
 `.github/workflows/build-and-push.yml` builds `backend`, `frontend`, and
-`pii-tokenizer` to `ghcr.io/izzywdev/fuzekeys/<component>`, tagged
+`pii-tokenizer` to the flat FuzeOne packages `ghcr.io/fuzeone/fuzekeys-<component>`
+(the repository workflow token is refused on slash-namespaced packages, see #325), tagged
 `:latest`, `:<Chart.appVersion>`, and `:<sha>`. The **release / tag-bump** is:
 bump `Chart.yaml appVersion` (+ the CI matrix tags it) and let `image.tag` default
 to it; commit the bump → Argo syncs. Never hand-deploy the bump to prod.
