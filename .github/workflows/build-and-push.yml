@@ -14,6 +14,9 @@ on:
       - 'frontend/**'
       - 'pii-tokenizer/**'
       - 'deploy/helm/**/Chart.yaml'
+      # Re-publish when the publish targets themselves change, so a registry move
+      # is exercised by its own merge instead of waiting for the next app change.
+      - '.github/workflows/build-and-push.yml'
 
 permissions:
   contents: read
@@ -56,9 +59,9 @@ jobs:
           file: backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/izzywdev/fuzekeys/backend:latest
-            ghcr.io/izzywdev/fuzekeys/backend:${{ needs.version.outputs.appversion }}
-            ghcr.io/izzywdev/fuzekeys/backend:${{ github.sha }}
+            ghcr.io/fuzeone/fuzekeys-backend:latest
+            ghcr.io/fuzeone/fuzekeys-backend:${{ needs.version.outputs.appversion }}
+            ghcr.io/fuzeone/fuzekeys-backend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -83,9 +86,9 @@ jobs:
           secrets: |
             node_auth_token=${{ secrets.NODE_AUTH_TOKEN }}
           tags: |
-            ghcr.io/izzywdev/fuzekeys/frontend:latest
-            ghcr.io/izzywdev/fuzekeys/frontend:${{ needs.version.outputs.appversion }}
-            ghcr.io/izzywdev/fuzekeys/frontend:${{ github.sha }}
+            ghcr.io/fuzeone/fuzekeys-frontend:latest
+            ghcr.io/fuzeone/fuzekeys-frontend:${{ needs.version.outputs.appversion }}
+            ghcr.io/fuzeone/fuzekeys-frontend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

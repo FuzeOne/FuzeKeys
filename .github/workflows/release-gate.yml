@@ -73,4 +73,4 @@ jobs:
             exit 1
           fi
 
-          echo "::notice title=Release Gate::appVersion $old -> $new; merging will roll out ghcr.io/izzywdev/fuzekeys/*:$new"
+          echo "::notice title=Release Gate::appVersion $old -> $new; merging builds ghcr.io/fuzeone/fuzekeys-{backend,frontend,pii-tokenizer}:$new"
