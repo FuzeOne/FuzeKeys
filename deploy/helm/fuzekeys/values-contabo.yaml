@@ -61,7 +61,7 @@ frontend:
   enabled: true
   image:
     repository: fuzeone/fuzekeys-frontend
-    tag: c43df03615be545f1a435c1275b175a3b8684581
+    tag: "0.1.28"
   replicas: 2
   resources:
     requests: { cpu: 50m, memory: 64Mi }
